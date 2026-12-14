@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Dead on Film is a web application that tracks deceased actors across movies and TV shows. It combines TMDB data with AI-powered death enrichment to provide mortality statistics, cause of death details, discovery pages, and an admin dashboard. The database contains 572,000+ actors across 152,000+ movies and TV shows.
+Dead on Film is a web application that tracks deceased actors across movies and TV shows. It combines TMDB data with AI-powered death enrichment to provide mortality statistics, cause of death details, discovery pages, and an admin dashboard. The database contains over half a million actors across well over a hundred thousand movies and TV shows.
 
 ## Common Commands
 

@@ -96,7 +96,7 @@ Across both CDNs, these TMDB sizes are actively used:
 Images need to be downloaded from TMDB and stored somewhere the site controls. Options include local filesystem behind nginx, S3/R2/object storage, or a self-hosted CDN. The storage choice affects the download pipeline, URL rewriting, and cache invalidation strategy but doesn't change the list of affected files.
 
 Key considerations for any storage approach:
-- **Volume**: ~572K actors (profile_path), ~152K movies (poster_path), plus shows, seasons, backdrops, stills
+- **Volume**: over half a million actors (profile_path), well over a hundred thousand movies (poster_path), plus shows, seasons, backdrops, stills
 - **Size variants**: Need to store multiple sizes per image, or store originals and resize on the fly
 - **Face-cropped variants**: The `media.themoviedb.org` face-cropped sizes (`w45_and_h67_face`, etc.) are not available from `image.tmdb.org` — either generate them ourselves or replace with standard sizes in search components
 - **Episode stills**: Not currently persisted in DB — need a new `still_path` column on `episodes` table, or fetch-and-cache on demand
