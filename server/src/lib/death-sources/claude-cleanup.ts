@@ -1,8 +1,8 @@
 /**
- * Claude Opus 4.5 cleanup module for death enrichment.
+ * Claude Opus 5.5 cleanup module for death enrichment.
  *
  * Takes raw data gathered from multiple sources (Wikipedia, BFI, DuckDuckGo, etc.)
- * and passes it to Claude Opus 4.5 to extract clean, structured death information
+ * and passes it to Claude Opus 5.5 to extract clean, structured death information
  * suitable for display on the /death page.
  *
  * The cleanup step:
@@ -15,6 +15,12 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { DeathMannerSchema } from "../claude-batch/schemas.js"
 import { callClaudeForJson } from "../shared/claude-json.js"
+import {
+  OPUS_MODEL,
+  OPUS_SOURCE,
+  OPUS_INPUT_RATE,
+  OPUS_OUTPUT_RATE,
+} from "../shared/claude-models.js"
 import type {
   ActorForEnrichment,
   CleanedDeathInfo,
@@ -30,8 +36,7 @@ import { getPool } from "../db/pool.js"
 import { saveRejectedFactors } from "../rejected-factors.js"
 import newrelic from "newrelic"
 
-const MODEL_ID = "claude-opus-4-5-20251101"
-const MAX_TOKENS = 3000
+const MAX_TOKENS = 8192 // Includes adaptive thinking tokens.
 /**
  * Total character budget for all source text in the cleanup prompt.
  * If total text across all sources fits within this budget, nothing is truncated.
@@ -99,10 +104,6 @@ export function isViolentDeath(manner: string | null | undefined): boolean | und
   return VIOLENT_MANNERS.includes(manner)
 }
 
-// Cost per million tokens (Opus 4.5)
-const INPUT_COST_PER_MILLION = 15
-const OUTPUT_COST_PER_MILLION = 75
-
 /**
  * Response structure expected from Claude.
  */
@@ -138,7 +139,7 @@ interface ClaudeCleanupResponse {
 }
 
 /**
- * Build the cleanup prompt for Claude Opus 4.5.
+ * Build the cleanup prompt for Claude Opus 5.5.
  */
 export function buildCleanupPrompt(actor: ActorForEnrichment, rawSources: RawSourceData[]): string {
   const birthYear = actor.birthday ? new Date(actor.birthday).getFullYear() : null
@@ -310,7 +311,7 @@ CRITICAL INSTRUCTIONS:
 }
 
 /**
- * Clean up raw data with Claude Opus 4.5.
+ * Clean up raw data with Claude Opus 5.5.
  *
  * @param actor - The actor to clean up data for
  * @param rawSources - Raw data gathered from various sources
@@ -352,17 +353,16 @@ export async function cleanupWithClaude(
   // Log the request
   logger.logClaudeCleanupRequest(actor.id, actor.name, rawSources.length, prompt)
 
-  // Call Claude via shared helper (handles prefill, fence stripping, jsonrepair)
+  // Call Claude via shared helper (rejects incomplete responses and invalid JSON)
   const claudeResult = await callClaudeForJson<ClaudeCleanupResponse>(anthropic, {
-    model: MODEL_ID,
+    model: OPUS_MODEL,
     maxTokens: MAX_TOKENS,
     prompt,
   })
 
   const { inputTokens, outputTokens } = claudeResult
   const costUsd =
-    (inputTokens * INPUT_COST_PER_MILLION) / 1_000_000 +
-    (outputTokens * OUTPUT_COST_PER_MILLION) / 1_000_000
+    (inputTokens * OPUS_INPUT_RATE) / 1_000_000 + (outputTokens * OPUS_OUTPUT_RATE) / 1_000_000
 
   // Log the response
   const responseText = claudeResult.data ? JSON.stringify(claudeResult.data) : ""
@@ -383,7 +383,7 @@ export async function cleanupWithClaude(
   newrelic.recordCustomEvent("ClaudeAPICall", {
     actorId: actor.id,
     actorName: actor.name,
-    model: MODEL_ID,
+    model: OPUS_MODEL,
     inputTokens,
     outputTokens,
     costUsd,
@@ -443,7 +443,7 @@ export async function cleanupWithClaude(
     // Validate has_substantive_content is actually a boolean, default to false if missing/invalid
     hasSubstantiveContent:
       typeof parsed.has_substantive_content === "boolean" ? parsed.has_substantive_content : false,
-    cleanupSource: "claude-opus-4.5",
+    cleanupSource: OPUS_SOURCE,
     cleanupTimestamp: new Date().toISOString(),
   }
   newrelic.recordCustomEvent("ClaudeCleanedData", {
@@ -474,7 +474,7 @@ export async function cleanupWithClaude(
       ? parsed.posthumous_releases
       : []
     ).length,
-    cleanupSource: "claude-opus-4.5",
+    cleanupSource: OPUS_SOURCE,
     cleanupTimestamp: new Date().toISOString(),
   })
   return { cleaned, costUsd, prompt, responseText, inputTokens, outputTokens }
@@ -496,7 +496,7 @@ export function estimateCleanupCost(rawSources: RawSourceData[]): number {
   const estimatedOutputTokens = 800 // Average expected output
 
   return (
-    (estimatedInputTokens * INPUT_COST_PER_MILLION) / 1_000_000 +
-    (estimatedOutputTokens * OUTPUT_COST_PER_MILLION) / 1_000_000
+    (estimatedInputTokens * OPUS_INPUT_RATE) / 1_000_000 +
+    (estimatedOutputTokens * OPUS_OUTPUT_RATE) / 1_000_000
   )
 }

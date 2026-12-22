@@ -314,7 +314,7 @@ export class SyncTMDBPeopleHandler extends BaseJobHandler<
     // Combine both verification results
     const { confidence, source } = combineVerification(deathVerification, imdbVerification)
 
-    // Look up cause of death using Opus 4.5
+    // Look up cause of death using Opus 5.5
     const {
       causeOfDeath,
       causeOfDeathSource,

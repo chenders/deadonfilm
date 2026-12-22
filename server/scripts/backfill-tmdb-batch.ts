@@ -376,7 +376,7 @@ async function runBackfill(options: BackfillOptions): Promise<void> {
     console.log("  • TV Shows: Check active shows for new episodes")
   }
   if (modes.includes("people")) {
-    console.log("  • People: Detect newly deceased actors, fetch cause of death (Claude Opus 4.5)")
+    console.log("  • People: Detect newly deceased actors, fetch cause of death (Claude Opus 5.5)")
   }
   console.log("\nSystem Operations:")
   console.log("  • Cache invalidation for updated entities")

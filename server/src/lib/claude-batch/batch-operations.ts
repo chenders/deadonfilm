@@ -12,7 +12,9 @@ import {
 } from "../checkpoint-utils.js"
 import newrelic from "newrelic"
 import { rebuildDeathCaches } from "../cache.js"
-import { MODEL_ID, DEFAULT_CHECKPOINT_FILE } from "./constants.js"
+import { MODEL_ID, DEFAULT_CHECKPOINT_FILE, batchSourceForModel } from "./constants.js"
+import { requireCompleteClaudeText } from "../shared/claude-message.js"
+import { OPUS_INPUT_RATE, OPUS_OUTPUT_RATE } from "../shared/claude-models.js"
 import { createBatchRequest } from "./prompt-builder.js"
 import { parseClaudeResponse } from "./response-parser.js"
 import { applyUpdate } from "./actor-updater.js"
@@ -168,9 +170,12 @@ export async function submitBatch(
     // Estimate cost
     const avgInputTokens = 100 // Rough estimate per request
     const avgOutputTokens = 150
-    const inputCost = (actorsToProcess.length * avgInputTokens * 2.5) / 1_000_000
-    const outputCost = (actorsToProcess.length * avgOutputTokens * 12.5) / 1_000_000
-    console.log(`\n--- Cost Estimate (Opus 4.5 Batch) ---`)
+    const inputCost = (actorsToProcess.length * avgInputTokens * (OPUS_INPUT_RATE / 2)) / 1_000_000
+    const outputCost =
+      (actorsToProcess.length * avgOutputTokens * (OPUS_OUTPUT_RATE / 2)) / 1_000_000
+    console.log(
+      `\n--- Rough Cost Estimate (Opus 5.5 Batch; excludes additional thinking tokens) ---`
+    )
     console.log(
       `Input: ~${(actorsToProcess.length * avgInputTokens).toLocaleString()} tokens = $${inputCost.toFixed(2)}`
     )
@@ -304,15 +309,14 @@ export async function processResults(
     processed++
 
     if (result.result.type === "succeeded") {
-      checkpoint.stats.succeeded++
-
       // Parse the response
       const message = result.result.message
-      const responseText = message.content[0].type === "text" ? message.content[0].text : ""
+      let responseText = ""
 
       try {
-        // parseClaudeResponse handles markdown stripping, JSON repair, and validation
-        const parsed = parseClaudeResponse(responseText)
+        responseText = requireCompleteClaudeText(message)
+        const parsed = parseClaudeResponse(responseText, { repair: false })
+        if (dryRun || !db) checkpoint.stats.succeeded++
 
         if (dryRun) {
           console.log(`\n[${processed}] Actor ${actorId}:`)
@@ -335,7 +339,16 @@ export async function processResults(
           }
         } else if (db) {
           try {
-            await applyUpdate(db, actorId, parsed, batchId, checkpoint, responseText)
+            await applyUpdate(
+              db,
+              actorId,
+              parsed,
+              batchId,
+              checkpoint,
+              responseText,
+              batchSourceForModel(message.model)
+            )
+            checkpoint.stats.succeeded++
           } catch (updateError) {
             const errorMsg = updateError instanceof Error ? updateError.message : "Update error"
             console.error(`Update error for actor ${actorId}: ${errorMsg}`)

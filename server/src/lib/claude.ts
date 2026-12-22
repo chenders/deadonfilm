@@ -1,3 +1,5 @@
+import { OPUS_MODEL } from "./shared/claude-models.js"
+import { requireCompleteClaudeText } from "./shared/claude-message.js"
 import Anthropic from "@anthropic-ai/sdk"
 
 let client: Anthropic | null = null
@@ -28,7 +30,7 @@ export type ClaudeModel = "sonnet" | "haiku" | "opus"
 const MODEL_IDS: Record<ClaudeModel, string> = {
   sonnet: "claude-sonnet-4-20250514",
   haiku: "claude-3-haiku-20240307",
-  opus: "claude-opus-4-5-20251101",
+  opus: OPUS_MODEL,
 }
 
 // Rate limits per model (requests per minute)
@@ -259,7 +261,7 @@ If unknown: {"cause": null, "details": null}`
 
     const message = await anthropic.messages.create({
       model: MODEL_IDS[model],
-      max_tokens: 300,
+      max_tokens: model === "opus" ? 2048 : 300,
       messages: [
         {
           role: "user",
@@ -268,7 +270,7 @@ If unknown: {"cause": null, "details": null}`
       ],
     })
 
-    const responseText = message.content[0].type === "text" ? message.content[0].text : ""
+    const responseText = requireCompleteClaudeText(message)
 
     // Parse JSON response
     const jsonMatch = responseText.match(/\{[\s\S]*\}/)
@@ -362,7 +364,7 @@ If unknown: {"cause": null, "confidence": null, "reasoning": "No reliable inform
 
     const message = await anthropic.messages.create({
       model: MODEL_IDS[model],
-      max_tokens: 300,
+      max_tokens: model === "opus" ? 2048 : 300,
       messages: [
         {
           role: "user",
@@ -371,7 +373,7 @@ If unknown: {"cause": null, "confidence": null, "reasoning": "No reliable inform
       ],
     })
 
-    const responseText = message.content[0].type === "text" ? message.content[0].text : ""
+    const responseText = requireCompleteClaudeText(message)
 
     const jsonMatch = responseText.match(/\{[\s\S]*\}/)
     if (!jsonMatch) {
@@ -512,7 +514,7 @@ Respond with ONLY the details text (1-2 sentences) or null. No JSON, no quotes a
 
     const message = await anthropic.messages.create({
       model: MODEL_IDS[model],
-      max_tokens: 200,
+      max_tokens: model === "opus" ? 2048 : 200,
       messages: [
         {
           role: "user",
@@ -521,7 +523,7 @@ Respond with ONLY the details text (1-2 sentences) or null. No JSON, no quotes a
       ],
     })
 
-    const responseText = message.content[0].type === "text" ? message.content[0].text.trim() : ""
+    const responseText = requireCompleteClaudeText(message)
 
     // Check for null response
     if (!responseText || responseText.toLowerCase() === "null") {

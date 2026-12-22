@@ -79,7 +79,7 @@ export function createBatchRequest(
     custom_id: `actor-${actor.id}`,
     params: {
       model: MODEL_ID,
-      max_tokens: 2000, // Increased for comprehensive death info response
+      max_tokens: 8192, // Includes adaptive thinking and the detailed JSON response
       messages: [
         {
           role: "user",

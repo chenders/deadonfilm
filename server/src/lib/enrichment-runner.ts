@@ -585,11 +585,12 @@ export class EnrichmentRunner {
           violentDeath: isViolentDeath(manner),
           // Fill in cause_of_death if we got one and actor doesn't have it
           causeOfDeath: !actor.causeOfDeath && causeOfDeath ? causeOfDeath : undefined,
-          causeOfDeathSource: !actor.causeOfDeath && causeOfDeath ? "claude-opus-4.5" : undefined,
+          causeOfDeathSource:
+            !actor.causeOfDeath && causeOfDeath ? cleaned?.cleanupSource : undefined,
           causeOfDeathDetails:
             !actor.causeOfDeathDetails && causeOfDeathDetails ? causeOfDeathDetails : undefined,
           causeOfDeathDetailsSource:
-            !actor.causeOfDeathDetails && causeOfDeathDetails ? "claude-opus-4.5" : undefined,
+            !actor.causeOfDeathDetails && causeOfDeathDetails ? cleaned?.cleanupSource : undefined,
         }
 
         // Run entity linking on narrative text fields

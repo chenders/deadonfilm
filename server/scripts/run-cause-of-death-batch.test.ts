@@ -102,6 +102,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: invalidJsonResponse }],
             },
           },
@@ -144,6 +146,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: "invalid json" }],
             },
           },
@@ -182,6 +186,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: "not valid json" }],
             },
           },
@@ -423,6 +429,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: "invalid json response" }],
             },
           },
@@ -505,6 +513,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -564,6 +574,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -623,6 +635,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -681,6 +695,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -715,6 +731,7 @@ describe("processResults", () => {
       // Check cause history record
       const causeHistory = historyInserts.find((call) => call[1]?.[1] === "cause_of_death")
       expect(causeHistory).toBeDefined()
+      expect(causeHistory![1]).toContain("claude-opus-5.5-batch")
       expect(causeHistory![1]).toContain("old cause") // old_value
       expect(causeHistory![1]).toContain("New cause") // new_value (sentence case)
 
@@ -754,6 +771,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -800,6 +819,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: validJson }],
             },
           },
@@ -848,6 +869,8 @@ describe("processResults", () => {
           result: {
             type: "succeeded" as const,
             message: {
+              stop_reason: "end_turn",
+              model: "claude-opus-5-5",
               content: [{ type: "text" as const, text: "invalid" }],
             },
           },

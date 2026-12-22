@@ -17,6 +17,8 @@ import Anthropic from "@anthropic-ai/sdk"
 import { getPool } from "../src/lib/db/pool"
 import { getClaudeRateLimiter } from "../src/lib/claude"
 import { recordCliEvent } from "../src/lib/newrelic-cli.js"
+import { OPUS_MODEL } from "../src/lib/shared/claude-models.js"
+import { requireCompleteClaudeText } from "../src/lib/shared/claude-message.js"
 
 function parsePositiveInt(value: string): number {
   const parsed = parseInt(value, 10)
@@ -62,19 +64,16 @@ ${causes.map((c, i) => `${i + 1}. "${c}"`).join("\n")}
 Respond with JSON array: [{"original": "exact input", "normalized": "your normalized version"}]`
 
   const response = await client.messages.create({
-    model: "claude-opus-4-5-20251101",
-    max_tokens: 4096,
+    model: OPUS_MODEL,
+    max_tokens: 8192,
     messages: [{ role: "user", content: prompt }],
   })
 
-  const content = response.content[0]
-  if (content.type !== "text") {
-    throw new Error("Unexpected response type from Claude")
-  }
+  const text = requireCompleteClaudeText(response)
 
   try {
     // Strip markdown code blocks if present
-    let jsonText = content.text.trim()
+    let jsonText = text.trim()
     if (jsonText.startsWith("```")) {
       jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "")
     }
@@ -94,7 +93,7 @@ Respond with JSON array: [{"original": "exact input", "normalized": "your normal
       },
     }
   } catch (e) {
-    console.error("Failed to parse Claude response:", content.text)
+    console.error("Failed to parse Claude response:", text)
     throw e
   }
 }
@@ -152,7 +151,7 @@ async function main(options: { dryRun: boolean; batchSize: number }) {
 
     try {
       // Rate limit
-      await rateLimiter.waitForRateLimit("haiku")
+      await rateLimiter.waitForRateLimit("opus")
 
       const result = await normalizeCausesWithClaude(client, batch)
       const normalizations = result.normalizations
@@ -167,7 +166,7 @@ async function main(options: { dryRun: boolean; batchSize: number }) {
         batchSize: batch.length,
         causesInput: batch.join(" | ").substring(0, 4000),
         normalizationsOutput,
-        model: "claude-opus-4-5-20251101",
+        model: OPUS_MODEL,
         success: true,
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
@@ -222,7 +221,7 @@ async function main(options: { dryRun: boolean; batchSize: number }) {
       // Record failed New Relic event
       recordCliEvent("CauseOfDeathNormalization", {
         batchSize: batch.length,
-        model: "claude-opus-4-5-20251101",
+        model: OPUS_MODEL,
         success: false,
         error: error instanceof Error ? error.message.substring(0, 1000) : "Unknown error",
       })

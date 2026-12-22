@@ -112,15 +112,13 @@ function makeMockApiResponse(
   jsonData: Record<string, unknown>,
   tokenOverrides?: { input?: number; output?: number }
 ) {
-  // Strip leading "{" to match assistant prefill behavior —
-  // the API call uses { role: "assistant", content: "{" } so Claude's
-  // response continues from after the opening brace
   const fullJson = JSON.stringify(jsonData)
   return {
+    stop_reason: "end_turn",
     content: [
       {
         type: "text" as const,
-        text: fullJson.slice(1),
+        text: fullJson,
       },
     ],
     usage: {
@@ -135,6 +133,7 @@ function makeMockApiResponseRaw(
   tokenOverrides?: { input?: number; output?: number }
 ) {
   return {
+    stop_reason: "end_turn",
     content: [
       {
         type: "text" as const,
@@ -413,8 +412,8 @@ describe("claude-cleanup (biography)", () => {
 
       expect(result.inputTokens).toBe(3000)
       expect(result.outputTokens).toBe(1200)
-      // Cost: (3000 * 3 / 1_000_000) + (1200 * 15 / 1_000_000) = 0.009 + 0.018 = 0.027
-      expect(result.costUsd).toBeCloseTo(0.027, 4)
+      // Sonnet 5.5: $2/M input, $10/M output.
+      expect(result.costUsd).toBeCloseTo(0.018, 4)
     })
 
     it("uses default model when not specified", async () => {
@@ -422,9 +421,9 @@ describe("claude-cleanup (biography)", () => {
 
       const result = await synthesizeBiography(mockActor, mockSources)
 
-      expect(result.model).toBe("claude-sonnet-4-20250514")
+      expect(result.model).toBe("claude-sonnet-5-5")
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "claude-sonnet-4-20250514" })
+        expect.objectContaining({ model: "claude-sonnet-5-5" })
       )
     })
 
@@ -455,9 +454,8 @@ describe("claude-cleanup (biography)", () => {
 
     it("strips markdown fences from response", async () => {
       const validResponse = makeValidClaudeResponse()
-      // With assistant prefill "{", Claude's fenced response omits the leading brace
-      const jsonWithoutBrace = JSON.stringify(validResponse).slice(1)
-      mockCreate.mockResolvedValue(makeMockApiResponseRaw("```json\n" + jsonWithoutBrace + "\n```"))
+      const json = JSON.stringify(validResponse)
+      mockCreate.mockResolvedValue(makeMockApiResponseRaw("```json\n" + json + "\n```"))
 
       const result = await synthesizeBiography(mockActor, mockSources)
 
@@ -500,6 +498,7 @@ describe("claude-cleanup (biography)", () => {
 
     it("handles missing text block in response", async () => {
       mockCreate.mockResolvedValue({
+        stop_reason: "end_turn",
         content: [],
         usage: { input_tokens: 100, output_tokens: 0 },
       })
@@ -674,9 +673,9 @@ describe("claude-cleanup (biography)", () => {
       // ~500 chars of source text
       const cost = estimateSynthesisCost(mockSources)
 
-      // Input: ceil(~500/4) + 1800 = ~1925 tokens * $3/M = ~$0.00578
-      // Output: 1500 tokens * $15/M = $0.0225
-      // Total ~$0.027
+      // Input: ceil(~500/4) + 1800 = ~1925 tokens * $2/M = ~$0.00385
+      // Output: 1500 tokens * $10/M = $0.015
+      // Total ~$0.019
       expect(cost).toBeGreaterThan(0.01)
       expect(cost).toBeLessThan(0.1)
     })

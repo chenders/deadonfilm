@@ -37,7 +37,8 @@ import {
   storeFailure,
   type Checkpoint,
 } from "./backfill-cause-of-death-batch.js"
-import { jsonrepair } from "jsonrepair"
+import { MODEL_ID, batchSourceForModel } from "../src/lib/claude-batch/constants.js"
+import { requireCompleteClaudeText } from "../src/lib/shared/claude-message.js"
 
 // Initialize New Relic for monitoring
 
@@ -250,8 +251,8 @@ async function run(options: {
       const requests = result.rows.map((actor) => ({
         custom_id: `actor-${actor.id}`,
         params: {
-          model: "claude-opus-4-5-20251101",
-          max_tokens: 300,
+          model: MODEL_ID,
+          max_tokens: 2048,
           messages: [
             {
               role: "user" as const,
@@ -534,29 +535,17 @@ export async function processResults(
 
       if (result.result.type === "succeeded") {
         const message = result.result.message
-        const responseText = message.content[0].type === "text" ? message.content[0].text : ""
-
+        let responseText = ""
         try {
-          const jsonText = stripMarkdownCodeFences(responseText)
-          let parsed: Record<string, unknown>
-          try {
-            parsed = JSON.parse(jsonText)
-          } catch (jsonError) {
-            // Try to repair common JSON issues with jsonrepair package
-            try {
-              const repairedJson = jsonrepair(jsonText)
-              parsed = JSON.parse(repairedJson)
-              console.log(`  [Repaired JSON for ${actorName}]`)
-            } catch {
-              // Re-throw original error if repair also fails
-              throw jsonError
-            }
+          responseText = requireCompleteClaudeText(message)
+          const value: unknown = JSON.parse(stripMarkdownCodeFences(responseText))
+          if (value === null || typeof value !== "object" || Array.isArray(value)) {
+            throw new Error("Invalid response format: expected an object")
           }
-
-          // Validate that parsed is an object (not a string, array, null, etc.)
-          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          const parsed = value as Record<string, unknown>
+          if (![parsed.cause, parsed.details].every((v) => v === null || typeof v === "string")) {
             throw new Error(
-              `Invalid response format: expected object, got ${Array.isArray(parsed) ? "array" : typeof parsed}`
+              "Invalid response format: expected cause and details to be strings or null"
             )
           }
 
@@ -566,7 +555,15 @@ export async function processResults(
           }
 
           // Apply update to database
-          await applyUpdate(db, actorId, parsed, batchId, checkpoint, force)
+          await applyUpdate(
+            db,
+            actorId,
+            parsed,
+            batchId,
+            checkpoint,
+            batchSourceForModel(message.model),
+            force
+          )
           checkpoint.stats.succeeded++
         } catch (error) {
           checkpoint.stats.errored++
@@ -628,10 +625,9 @@ async function applyUpdate(
   parsed: { cause?: string | null; details?: string | null },
   batchId: string,
   checkpoint: Checkpoint,
+  source: string,
   force: boolean = false
 ): Promise<void> {
-  const SOURCE_NAME = "claude-opus-4.5-batch"
-
   // Get current actor data
   const actorResult = await db.query<{
     cause_of_death: string | null
@@ -653,7 +649,7 @@ async function applyUpdate(
     updates.push(`cause_of_death = $${paramIndex++}`)
     values.push(normalizedCause)
     updates.push(`cause_of_death_source = $${paramIndex++}`)
-    values.push(SOURCE_NAME)
+    values.push(source)
     checkpoint.stats.updatedCause++
   }
 
@@ -662,7 +658,7 @@ async function applyUpdate(
     updates.push(`cause_of_death_details = $${paramIndex++}`)
     values.push(parsed.details)
     updates.push(`cause_of_death_details_source = $${paramIndex++}`)
-    values.push(SOURCE_NAME)
+    values.push(source)
     checkpoint.stats.updatedDetails++
   }
 
@@ -677,7 +673,7 @@ async function applyUpdate(
     await db.query(
       `INSERT INTO actor_death_info_history (actor_id, field_name, old_value, new_value, source, batch_id)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [actorId, "cause_of_death", actor.cause_of_death, normalizedCause, SOURCE_NAME, batchId]
+      [actorId, "cause_of_death", actor.cause_of_death, normalizedCause, source, batchId]
     )
   }
   if (parsed.details && (force || !actor.cause_of_death_details)) {
@@ -689,7 +685,7 @@ async function applyUpdate(
         "cause_of_death_details",
         actor.cause_of_death_details,
         parsed.details,
-        SOURCE_NAME,
+        source,
         batchId,
       ]
     )
