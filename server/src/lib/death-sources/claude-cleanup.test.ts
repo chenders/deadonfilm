@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import {
   buildCleanupPrompt,
+  cleanupWithClaude,
   estimateCleanupCost,
   VALID_NOTABLE_FACTORS,
   isViolentDeath,
@@ -8,6 +9,22 @@ import {
 import { DeathMannerSchema } from "../claude-batch/schemas.js"
 import { DataSourceType } from "./types.js"
 import type { ActorForEnrichment, RawSourceData } from "./types.js"
+
+const create = vi.hoisted(() => vi.fn())
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    messages = { create }
+  },
+}))
+vi.mock("./logger.js", () => ({
+  getEnrichmentLogger: () => ({
+    logClaudeCleanupRequest: vi.fn(),
+    logClaudeCleanupResponse: vi.fn(),
+  }),
+}))
+vi.mock("newrelic", () => ({
+  default: { addCustomAttribute: vi.fn(), recordCustomEvent: vi.fn() },
+}))
 
 describe("claude-cleanup", () => {
   const mockActor: ActorForEnrichment = {
@@ -35,6 +52,43 @@ describe("claude-cleanup", () => {
       text: "Cause of death: stomach cancer. Date of death: 1979-06-11.",
     },
   ]
+
+  it("cleans a single record with Opus 5.5 and reports its source and token cost", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "unit-test-only")
+    try {
+      create.mockResolvedValueOnce({
+        stop_reason: "end_turn",
+        content: [
+          { type: "thinking" },
+          {
+            type: "text",
+            text: JSON.stringify({
+              cause: "stomach cancer",
+              details: null,
+              manner: "natural",
+              has_substantive_content: true,
+            }),
+          },
+        ],
+        usage: { input_tokens: 1000, output_tokens: 500 },
+      })
+      const result = await cleanupWithClaude(mockActor, mockSources)
+
+      expect(create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          model: "claude-opus-5-5",
+          messages: [expect.objectContaining({ role: "user" })],
+        })
+      )
+      expect(result.cleaned).toMatchObject({
+        cause: "stomach cancer",
+        cleanupSource: "claude-opus-5.5",
+      })
+      expect(result.costUsd).toBeCloseTo(0.014)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 
   describe("buildCleanupPrompt", () => {
     it("includes actor name and death year", () => {

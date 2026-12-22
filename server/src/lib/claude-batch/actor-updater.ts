@@ -29,7 +29,8 @@ export async function applyUpdate(
   parsed: ClaudeResponse,
   batchId: string,
   checkpoint: Checkpoint,
-  rawResponse?: string
+  rawResponse?: string,
+  source: string = SOURCE_NAME
 ): Promise<void> {
   // Get current actor data
   const actorResult = await db.query<ActorToProcess>(
@@ -56,7 +57,7 @@ export async function applyUpdate(
     updates.push(`cause_of_death = $${paramIndex++}`)
     values.push(normalizedCause)
     updates.push(`cause_of_death_source = $${paramIndex++}`)
-    values.push(SOURCE_NAME)
+    values.push(source)
     historyEntries.push({
       field: "cause_of_death",
       oldValue: actor.cause_of_death,
@@ -70,7 +71,7 @@ export async function applyUpdate(
     updates.push(`cause_of_death_details = $${paramIndex++}`)
     values.push(parsed.details)
     updates.push(`cause_of_death_details_source = $${paramIndex++}`)
-    values.push(SOURCE_NAME)
+    values.push(source)
     historyEntries.push({
       field: "cause_of_death_details",
       oldValue: actor.cause_of_death_details,
@@ -198,7 +199,7 @@ export async function applyUpdate(
         `INSERT INTO actor_death_info_history
          (actor_id, field_name, old_value, new_value, source, batch_id)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [actorId, entry.field, entry.oldValue, entry.newValue, SOURCE_NAME, batchId]
+        [actorId, entry.field, entry.oldValue, entry.newValue, source, batchId]
       )
     }
   }

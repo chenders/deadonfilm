@@ -1,6 +1,6 @@
 /**
  * Claude Batch API module.
- * Provides utilities for batch processing actor death information using Claude Opus 4.5.
+ * Provides utilities for batch processing actor death information using Claude Opus 5.5.
  */
 
 // Constants

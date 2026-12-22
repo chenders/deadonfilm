@@ -16,11 +16,14 @@ import { sanitizeSourceText } from "../shared/sanitize-source-text.js"
 import { getPool } from "../db/pool.js"
 import { saveRejectedFactors } from "../rejected-factors.js"
 
-// Sonnet pricing (per million tokens)
-const INPUT_COST_PER_MILLION = 3
-const OUTPUT_COST_PER_MILLION = 15
-
-const DEFAULT_MODEL = "claude-sonnet-4-20250514"
+import {
+  BIOGRAPHY_MODEL,
+  BIOGRAPHY_INPUT_RATE,
+  BIOGRAPHY_OUTPUT_RATE,
+  OPUS_MODEL,
+  OPUS_INPUT_RATE,
+  OPUS_OUTPUT_RATE,
+} from "../shared/claude-models.js"
 const MAX_TOKENS = 4096
 const MAX_SOURCE_CHARS = 60_000
 
@@ -259,7 +262,7 @@ export async function synthesizeBiography(
   rawSources: RawBiographySourceData[],
   config?: { model?: string }
 ): Promise<BiographySynthesisResult> {
-  const model = config?.model || DEFAULT_MODEL
+  const model = config?.model || BIOGRAPHY_MODEL
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return {
@@ -281,7 +284,7 @@ export async function synthesizeBiography(
 
   const prompt = buildBiographySynthesisPrompt(actor, sorted)
 
-  // Call Claude via shared helper (handles prefill, fence stripping, jsonrepair)
+  // Call Claude via shared helper (rejects incomplete responses and invalid JSON)
   const anthropic = new Anthropic()
   const claudeResult = await newrelic.startSegment("BioClaudeAPI", true, async () => {
     return callClaudeForJson<Record<string, unknown>>(anthropic, {
@@ -292,9 +295,9 @@ export async function synthesizeBiography(
   })
 
   const { inputTokens, outputTokens } = claudeResult
-  const costUsd =
-    (inputTokens * INPUT_COST_PER_MILLION) / 1_000_000 +
-    (outputTokens * OUTPUT_COST_PER_MILLION) / 1_000_000
+  const inputRate = model === OPUS_MODEL ? OPUS_INPUT_RATE : BIOGRAPHY_INPUT_RATE
+  const outputRate = model === OPUS_MODEL ? OPUS_OUTPUT_RATE : BIOGRAPHY_OUTPUT_RATE
+  const costUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000
 
   // Record Claude API call in New Relic
   newrelic.recordCustomEvent("BioClaudeAPICall", {
@@ -441,7 +444,7 @@ export function estimateSynthesisCost(rawSources: RawBiographySourceData[]): num
   const estimatedOutputTokens = 1500 // Average expected output for biography
 
   return (
-    (estimatedInputTokens * INPUT_COST_PER_MILLION) / 1_000_000 +
-    (estimatedOutputTokens * OUTPUT_COST_PER_MILLION) / 1_000_000
+    (estimatedInputTokens * BIOGRAPHY_INPUT_RATE) / 1_000_000 +
+    (estimatedOutputTokens * BIOGRAPHY_OUTPUT_RATE) / 1_000_000
   )
 }

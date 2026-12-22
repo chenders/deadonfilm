@@ -33,9 +33,14 @@ export function stripMarkdownCodeFences(text: string): string {
  * @returns Validated ClaudeResponse object
  * @throws Error if parsing or validation fails
  */
-export function parseClaudeResponse(text: string): ClaudeResponse {
+export function parseClaudeResponse(
+  text: string,
+  { repair = true }: { repair?: boolean } = {}
+): ClaudeResponse {
   // Step 1: Strip markdown code fences
   const jsonText = stripMarkdownCodeFences(text)
+
+  if (!repair) return ClaudeResponseSchema.parse(JSON.parse(jsonText))
 
   // Step 2: Use jsonrepair to fix common JSON issues
   let repaired: string

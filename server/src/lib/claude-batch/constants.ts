@@ -3,12 +3,21 @@
  */
 
 import path from "path"
+import { OPUS_MODEL, OPUS_SOURCE } from "../shared/claude-models.js"
 
 /** Claude model ID for batch processing */
-export const MODEL_ID = "claude-opus-4-5-20251101"
+export const MODEL_ID = OPUS_MODEL
 
 /** Source name for database records */
-export const SOURCE_NAME = "claude-opus-4.5-batch"
+export const SOURCE_NAME = `${OPUS_SOURCE}-batch`
+
+export function batchSourceForModel(model: string): string {
+  if (model === OPUS_MODEL) return SOURCE_NAME
+  if (model === "claude-opus-4-5-20251101" || model === "claude-opus-4-5") {
+    return "claude-opus-4.5-batch"
+  }
+  return `${model}-batch`
+}
 
 /**
  * Minimum content length thresholds for determining if actor has detailed death info.

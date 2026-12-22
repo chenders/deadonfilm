@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Backfill cause of death information using Claude Opus 4.5 Batch API.
+ * Backfill cause of death information using Claude Opus 5.5 Batch API.
  *
  * This script uses the Message Batches API for 50% cost savings and handles:
  * - Actors missing cause_of_death
@@ -78,7 +78,7 @@ export function parsePositiveInt(value: string): number {
 // CLI setup
 const program = new Command()
   .name("backfill-cause-of-death-batch")
-  .description("Backfill cause of death info using Claude Opus 4.5 Batch API")
+  .description("Backfill cause of death info using Claude Opus 5.5 Batch API")
 
 program
   .command("submit")

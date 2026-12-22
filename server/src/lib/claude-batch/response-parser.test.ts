@@ -120,3 +120,9 @@ describe("safeParseClaudeResponse", () => {
     }
   })
 })
+
+describe("fresh batch output", () => {
+  it("rejects malformed JSON rather than repairing it into a database candidate", () => {
+    expect(() => parseClaudeResponse('{"cause":"example",}', { repair: false })).toThrow()
+  })
+})

@@ -1134,7 +1134,7 @@ async function processNewDeath(person: TMDBPerson): Promise<void> {
     console.log(`  [IMDb VERIFIED] ${person.name}: IMDb confirms death year ${tmdbDeathYear}`)
   }
 
-  // Look up cause of death using Opus 4.5
+  // Look up cause of death using Opus 5.5
   const {
     causeOfDeath,
     causeOfDeathSource,

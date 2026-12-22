@@ -463,7 +463,7 @@ export interface EnrichedDeathInfo {
 }
 
 /**
- * Clean, structured death information returned by Claude Opus 4.5.
+ * Clean, structured death information returned by Claude Opus 5.5.
  * These are the user-facing fields for the /death page.
  */
 export interface CleanedDeathInfo {
@@ -501,7 +501,7 @@ export interface CleanedDeathInfo {
   hasSubstantiveContent: boolean
 
   // Metadata
-  cleanupSource: "claude-opus-4.5"
+  cleanupSource: "claude-opus-4.5" | "claude-opus-5.5"
   cleanupTimestamp: string
 }
 
@@ -510,7 +510,7 @@ export interface CleanedDeathInfo {
  */
 export interface ClaudeCleanupConfig {
   enabled: boolean
-  model: "claude-opus-4-5-20251101"
+  model: "claude-opus-5-5"
   gatherAllSources: boolean // true = don't stop on first match
 }
 
@@ -689,7 +689,7 @@ export interface EnrichmentConfig {
   statsFile?: string
   /** Cost limits to control spending */
   costLimits?: CostLimitConfig
-  /** Claude Opus 4.5 cleanup configuration */
+  /** Claude Opus 5.5 cleanup configuration */
   claudeCleanup?: ClaudeCleanupConfig
   /** Link following configuration for web search sources */
   linkFollow?: LinkFollowConfig

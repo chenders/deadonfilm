@@ -187,8 +187,6 @@ const WIKIPEDIA_PERSONAL_LIFE_HTML = {
 /**
  * Claude synthesis response with realistic biography JSON.
  */
-// callClaudeForJson prepends "{" from assistant prefill,
-// so the mock response should be the JSON without the leading brace
 const CLAUDE_SYNTHESIS_JSON = {
   narrative:
     "The boy who would become John Wayne grew up far from Hollywood glamour. Born Marion Robert Morrison in a small Iowa farmhouse, he spent his earliest years watching his father struggle as a pharmacist in various small towns. When the family relocated to Southern California, young Marion found himself an outsider, a Midwestern kid in a sun-bleached California world. He threw himself into football at Glendale Union High School, where he also served as president of the Latin Society. A football scholarship took him to the University of Southern California, but a body-surfing injury ended his athletic career and, with it, his scholarship. Stranded without tuition money, he took odd jobs at the Fox Film lot — a decision that would reshape American cinema. Wayne married three times. His first marriage to Josephine Saenz produced four children but ended in 1945. His union with Esperanza Baur was turbulent, marked by jealousy and public arguments. His third marriage, to Peruvian actress Pilar Pallete, lasted until his death. He struggled with alcoholism during the 1950s. In 1964, doctors removed his entire left lung after discovering cancer — Wayne later became an advocate for cancer awareness.",
@@ -218,10 +216,11 @@ const CLAUDE_SYNTHESIS_JSON = {
 }
 
 const CLAUDE_SYNTHESIS_RESPONSE = {
+  stop_reason: "end_turn",
   content: [
     {
       type: "text" as const,
-      text: JSON.stringify(CLAUDE_SYNTHESIS_JSON).slice(1),
+      text: JSON.stringify(CLAUDE_SYNTHESIS_JSON),
     },
   ],
   usage: {
@@ -501,11 +500,10 @@ describe("Biography Enrichment Integration Test", () => {
       // -- Verify Claude synthesis was called --
       expect(anthropicMockCreate).toHaveBeenCalledTimes(1)
       const synthesisCallArgs = anthropicMockCreate.mock.calls[0][0]
-      expect(synthesisCallArgs.model).toBe("claude-sonnet-4-20250514")
+      expect(synthesisCallArgs.model).toBe("claude-sonnet-5-5")
       expect(synthesisCallArgs.max_tokens).toBe(4096)
-      expect(synthesisCallArgs.messages).toHaveLength(2)
+      expect(synthesisCallArgs.messages).toHaveLength(1)
       expect(synthesisCallArgs.messages[0].role).toBe("user")
-      expect(synthesisCallArgs.messages[1]).toEqual({ role: "assistant", content: "{" })
       // Prompt should contain actor name and source material
       expect(synthesisCallArgs.messages[0].content).toContain("John Wayne")
 
@@ -641,7 +639,8 @@ describe("Biography Enrichment Integration Test", () => {
         has_substantive_content: true,
       })
       anthropicMockCreate.mockResolvedValue({
-        content: [{ type: "text" as const, text: factorsJson.slice(1) }],
+        stop_reason: "end_turn",
+        content: [{ type: "text" as const, text: factorsJson }],
         usage: { input_tokens: 1000, output_tokens: 400 },
       })
 
@@ -683,8 +682,8 @@ describe("Biography Enrichment Integration Test", () => {
       const result = await orchestrator.enrichActor(testActor)
 
       // Synthesis cost from mock response: 2500 input + 800 output tokens
-      // Cost = (2500 * 3 / 1_000_000) + (800 * 15 / 1_000_000) = 0.0075 + 0.012 = 0.0195
-      const expectedSynthesisCost = (2500 * 3) / 1_000_000 + (800 * 15) / 1_000_000
+      // Sonnet 5.5: $2/M input, $10/M output.
+      const expectedSynthesisCost = (2500 * 2) / 1_000_000 + (800 * 10) / 1_000_000
 
       // Total includes synthesis cost + any source costs (free sources = 0)
       expect(result.stats.totalCostUsd).toBeCloseTo(expectedSynthesisCost, 4)

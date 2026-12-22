@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest"
 import { buildPrompt, createBatchRequest } from "./prompt-builder.js"
-import { MODEL_ID } from "./constants.js"
 import type { ActorToProcess } from "./schemas.js"
 
 describe("buildPrompt", () => {
@@ -140,8 +139,8 @@ describe("createBatchRequest", () => {
     const request = createBatchRequest(actor)
 
     expect(request.custom_id).toBe("actor-789")
-    expect(request.params.model).toBe(MODEL_ID)
-    expect(request.params.max_tokens).toBe(2000)
+    expect(request.params.model).toBe("claude-opus-5-5")
+    expect(request.params.max_tokens).toBe(8192)
     expect(request.params.messages).toHaveLength(1)
     expect(request.params.messages[0].role).toBe("user")
     expect(request.params.messages[0].content).toContain("Test Actor")

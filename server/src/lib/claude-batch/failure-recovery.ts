@@ -103,7 +103,16 @@ export async function reprocessFailures(db: Pool, batchId?: string): Promise<Rep
       checkpoint.batchId = originalBatchId
 
       // Apply the update
-      await applyUpdate(db, actorId, parsed, originalBatchId, checkpoint, rawResponse)
+      // Historical failure rows did not record a model; do not guess it on replay.
+      await applyUpdate(
+        db,
+        actorId,
+        parsed,
+        originalBatchId,
+        checkpoint,
+        rawResponse,
+        "claude-batch-recovery"
+      )
 
       // Mark as reprocessed
       await db.query(
